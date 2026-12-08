@@ -5,7 +5,7 @@ builds the deck in Google Slides.
 
 | File | What it is |
 |------|------------|
-| [squadmeet-slides.gs](squadmeet-slides.gs) | The script. It builds 13 slides in German, with speaker notes on each slide. |
+| [squadmeet-slides.gs](squadmeet-slides.gs) | The script. It builds 16 slides in German, with speaker notes on each slide. |
 | [squadmeet-titel-hintergrund.jpg](squadmeet-titel-hintergrund.jpg) | The title slide background: the live map with a white center (1920×1080). |
 
 ## Build the deck
@@ -19,6 +19,26 @@ builds the deck in Google Slides.
 
 **Run it only once.** Each run makes a new deck. After the team starts to edit in Google Slides,
 a new run does not have their changes.
+
+**Since 23.10. the deck in Google Slides is the source, not the script.** The team changed
+the order (deployment now comes before teamwork, frontend and backend), shortened texts, and
+removed the debugging slides for frontend and backend. `buildDeck` still builds the old version.
+
+## Update a deck that exists
+
+Three slides came after the first version of the script: the agenda (slide 2), "Teamarbeit"
+(before "Frontend") and "Ausblick" (before "Fragen?"). If the deck exists already:
+
+1. Copy the deck ID from its link (`https://docs.google.com/presentation/d/<DECK-ID>/edit`) and
+   put it into `DECK_ID` at the top of the script.
+2. Choose the function `updateDeck` and run it. It builds these three slides again and deletes
+   their old versions. It deletes a slide only when both the small heading at the top (for
+   example "TEAMARBEIT") and the big title (for example "SO HABEN WIR ZUSAMMEN GEARBEITET") match.
+   A label with the same word lower on another slide does not count. Edits by hand on these
+   three slides are lost. The other slides do not change. A second run does not add a slide
+   twice. The execution log shows each deleted slide and the position of each new slide.
+   Before a run, note the time: *File → Version history* can bring the deck back. It finds the slides by the texts "AGENDA", "FRONTEND", "FRAGEN?", "TEAMARBEIT"
+   and "AUSBLICK", so do not change these headings.
 
 ## The look
 
