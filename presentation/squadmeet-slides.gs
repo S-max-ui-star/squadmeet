@@ -1,7 +1,7 @@
 /**
  * SquadMeet – Abschlusspräsentation (Google Slides), 26.10.2026
  *
- * Baut das ganze Deck in Google Slides: 13 Folien, Diagramme als echte Formen,
+ * Baut das ganze Deck in Google Slides: 16 Folien, Diagramme als echte Formen,
  * Sprechernotizen auf jeder Folie.
  *
  * So geht's:
@@ -16,7 +16,9 @@
  * Google Slides weiterarbeiten, sonst gehen die Änderungen im Team verloren.
  */
 
-const MAP_FILE_ID = 'HIER_DIE_DATEI_ID_EINTRAGEN';
+const MAP_FILE_ID = '1CzG__18RI_ofujwu89R8UgL_CgpHYXc-';
+// Nur für updateDeck und updateAgenda: die ID des fertigen Decks (docs.google.com/presentation/d/<DECK-ID>/edit).
+const DECK_ID = 'HIER_DECK_ID_EINTRAGEN';
 const DECK_NAME = 'SquadMeet – Abschlusspräsentation';
 
 const C = {
@@ -24,12 +26,13 @@ const C = {
   teal: '#0B7285', orange: '#D9480F', green: '#2B8A3E', gold: '#B8860B', purple: '#5F3DC4',
 };
 // Name, Füllung, Schriftfarbe, Breite in pt (Gold braucht dunkle Schrift für den Kontrast).
+// Die Schräge des Labels nimmt Platz weg: schmaler, und Google Slides bricht das Wort um.
 const SPORTS = [
-  ['TISCHTENNIS', C.teal, C.white, 92],
-  ['BASKETBALL', C.orange, C.white, 86],
-  ['FUSSBALL', C.green, C.white, 72],
-  ['BEACHVOLLEYBALL', C.gold, C.ink, 114],
-  ['OUTDOOR-FITNESS', C.purple, C.white, 114],
+  ['TISCHTENNIS', C.teal, C.white, 100],
+  ['BASKETBALL', C.orange, C.white, 100],
+  ['FUSSBALL', C.green, C.white, 84],
+  ['BEACHVOLLEYBALL', C.gold, C.ink, 136],
+  ['OUTDOOR-FITNESS', C.purple, C.white, 132],
 ];
 // Farben der fünf Zeilen auf Inhaltsfolien, wie in Entwurf C.
 const ROW_COLORS = [[C.teal, C.white], [C.orange, C.white], [C.purple, C.white], [C.green, C.white], [C.gold, C.ink]];
@@ -45,9 +48,11 @@ function buildDeck() {
   const first = deck.getSlides()[0];
 
   titleSlide_(deck);
+  agendaSlide_(deck);
   problemSlide_(deck);
   demoSlide_(deck);
   architectureSlide_(deck);
+  teamworkSlide_(deck);
   frontendSlide_(deck);
   debugFrontendSlide_(deck);
   backendSlide_(deck);
@@ -56,6 +61,7 @@ function buildDeck() {
   pipelineSlide_(deck);
   debugDeploySlide_(deck);
   lessonsSlide_(deck);
+  outlookSlide_(deck);
   questionsSlide_(deck);
 
   first.remove();
@@ -63,6 +69,53 @@ function buildDeck() {
     Logger.log('Achtung: Das Deck ist nicht 16:9 (' + deck.getPageWidth() + ' × ' + deck.getPageHeight() + ' pt). Die Positionen stimmen dann nicht.');
   }
   Logger.log('Fertig: ' + deck.getUrl());
+}
+
+// Bringt ein Deck, das es schon gibt, auf den Stand des Skripts, ohne andere Folien anzufassen:
+// baut die Agenda (Folie 2), „Teamarbeit“ (vor „Frontend“) und „Ausblick“ (vor „Fragen?“) neu.
+// Gelöscht wird nur eine alte Fassung genau dieser drei Folien: Kopfzeile UND Titel müssen
+// stimmen. Änderungen von Hand auf diesen drei Folien gehen verloren. Ein zweiter Lauf fügt
+// nichts doppelt ein.
+function updateDeck() {
+  const deck = openDeck_();
+  const frontend = () => findSlide_(deck, 'FRONTEND', HEAD);
+  const questions = () => findSlide_(deck, 'FRAGEN?');
+  if (frontend() < 0 || questions() < 0) {
+    throw new Error('Folie mit Kopfzeile „FRONTEND“ oder Folie „FRAGEN?“ nicht gefunden. Nichts geändert.');
+  }
+
+  replaceSlide_(deck, 'AGENDA', 'VOM PROBLEM ZUM LIVE-SYSTEM', agendaSlide_, () => 1);
+  replaceSlide_(deck, 'TEAMARBEIT', 'SO HABEN WIR ZUSAMMEN GEARBEITET', teamworkSlide_, frontend);
+  replaceSlide_(deck, 'AUSBLICK', 'WIE ES WEITERGEHT', outlookSlide_, questions);
+  Logger.log('Fertig: ' + deck.getUrl());
+}
+
+// Ersetzt nur die Agenda (Folie 2). Alle anderen Folien bleiben, wie sie sind.
+function updateAgenda() {
+  const deck = openDeck_();
+  replaceSlide_(deck, 'AGENDA', 'VOM PROBLEM ZUM LIVE-SYSTEM', agendaSlide_, () => 1);
+  Logger.log('Fertig: ' + deck.getUrl());
+}
+
+function openDeck_() {
+  if (DECK_ID.indexOf('HIER_') === 0) {
+    throw new Error('DECK_ID ist nicht gesetzt. Die ID steht im Link des Decks: docs.google.com/presentation/d/<DECK-ID>/edit');
+  }
+  return SlidesApp.openById(DECK_ID);
+}
+
+// Löscht die alte Fassung (Kopfzeile oben UND Titel stimmen), baut die Folie neu und schiebt
+// sie an den Index aus where().
+function replaceSlide_(deck, kicker, title, build, where) {
+  const old = findSlide_(deck, kicker, HEAD, title);
+  if (old >= 0) {
+    Logger.log('Alte Folie „' + kicker + '“ an Position ' + (old + 1) + ' gelöscht.');
+    deck.getSlides()[old].remove();
+  }
+  const s = build(deck);
+  const index = where();
+  s.move(index);
+  Logger.log('Folie „' + kicker + '“ an Position ' + (index + 1) + '.');
 }
 
 // ---------- Folien ----------
@@ -85,9 +138,61 @@ function titleSlide_(deck) {
     '',
     '- Begrüßung. Wir sind Stefan, Dominik und Steven.',
     '- SquadMeet in einem Satz: eine Karte mit freien Sportplätzen, auf der man Treffen ansagt und mitmacht.',
-    '- Ablauf: Problem, Live-Demo, Architektur, Frontend, Backend, Deployment, Lessons Learned.',
     '- Der Hintergrund ist ein echter Ausschnitt unserer App: Potsdam mit allen Plätzen.',
   ]);
+}
+
+function agendaSlide_(deck) {
+  const s = blank_(deck);
+  header_(s, 'AGENDA', 'VOM PROBLEM ZUM LIVE-SYSTEM');
+  compactRows_(s, [
+    ['1 PROBLEM', 'Plätze gibt es. Mitspieler fehlen.', 'STEFAN'],
+    ['2 LIVE-DEMO', 'Ein Treffen von A bis Z.', 'STEFAN'],
+    ['3 ARCHITEKTUR', 'Ein Host, drei Container.', 'DOMINIK'],
+    ['4 DEPLOYMENT', 'Docker, AWS und CI/CD, dazu ein Debugging-Fall.', 'DOMINIK'],
+    ['5 TEAMARBEIT', 'Jira, Gitflow, Reviews und KI-Agenten.', 'STEVEN'],
+    ['6 FRONTEND', 'PWA und Karte.', 'STEVEN'],
+    ['7 BACKEND', 'FastAPI und PostGIS.', 'STEVEN'],
+    ['8 LESSONS LEARNED', 'Was wir mitnehmen.', 'DOMINIK'],
+    ['9 AUSBLICK', 'Wie es weitergeht.', 'STEVEN'],
+  ], { step: 30, size: 13 });
+  text_(s, 'Danach: Fragen.', M - PAD, 372, 300, 24, { size: 12, color: C.grey });
+  notes_(s, [
+    'STEFAN · ca. 0:30',
+    '',
+    '- Der Ablauf in neun Teilen. Zuerst das Problem, dann zeigen wir die App live.',
+    '- Danach die Technik: Dominik zeigt Architektur und Deployment, dazu einen echten Fehler und wie wir ihn gefunden haben. Dann Steven: wie wir als Team gearbeitet haben, Frontend und Backend.',
+    '- Am Ende: was wir mitnehmen und wie es mit SquadMeet weitergeht.',
+    '- Rechts steht, wer spricht. Fragen bitte am Ende.',
+  ]);
+  return s;
+}
+
+function teamworkSlide_(deck) {
+  const s = blank_(deck);
+  header_(s, 'TEAMARBEIT', 'SO HABEN WIR ZUSAMMEN GEARBEITET');
+  compactRows_(s, [
+    ['JIRA', 'Über 140 Tickets in 3 Sprints. Branch und Commit tragen den Ticket-Key.'],
+    ['SPRINTS', 'Must, Should, Could pro Ticket. Ab dem Feature-Freeze am 21.10. nur Fixes.'],
+    ['GITFLOW', 'Feature-Branch → dev → main. Über 120 PRs in dev, 15 Releases in main.'],
+    ['BRANCH-SCHUTZ', 'main nur per PR: 1 Approval, 5 grüne CI-Checks. Kein Force-Push.'],
+    ['CODE-REVIEW', 'Ganze Codebase geprüft. Jeder Fund: ein Ticket, zuerst ein roter Test.'],
+    ['KI-AGENTEN', 'Claude Code liest die Übergabe und arbeitet über MCP direkt in Jira.'],
+    ['ÜBERGABE', 'HANDOFF.md für Regeln und Entscheidungen, DIARY.md für jeden Tag.'],
+  ], { step: 34, size: 12, mono: ['dev', 'main', 'HANDOFF.md', 'DIARY.md'] });
+  notes_(s, [
+    'STEVEN · ca. 1:00',
+    '',
+    '- Jira (Projekt SCRUM): Epics pro Bereich, darunter Stories und Tasks. Branch-Name SCRUM-<Nr>-<kurz>, der Commit beginnt mit dem Key. So verbindet Jira Ticket, Branch und PR.',
+    '- Sprint 1: Walking Skeleton. Sprint 2: Features bis zum Feature-Freeze am 21.10. Sprint 3: Tickets aus dem Testlauf und Fixes. Fertig heißt: gemergt und die Pipeline ist grün.',
+    '- Gitflow: Feature-Branch → dev → main. Erst ein Merge in main deployt auf AWS (dazu mehr bei CI/CD).',
+    '- Branch-Schutz (GitHub-Ruleset): main nur per Pull Request, mit der Freigabe einer anderen Person und den 5 Pflicht-Checks (Backend-Tests, Frontend-Tests, 3 Docker-Images). Kein Force-Push, kein Löschen.',
+    'Vorher prüfen: Das Ruleset gilt seit 21.10. nur für main. HANDOFF.md sagt noch „main und dev“.',
+    '- Code-Review (SCRUM-49): Steven das Backend in 7 Teilen, Dominik und Stefan das Frontend, Stefan Deploy und CI. Jeder Fund ging nach Jira und wurde test-first behoben.',
+    '- KI-Agenten: Claude Code liest zu Beginn HANDOFF.md und bewegt Tickets über den Atlassian-MCP-Server. Ein Fallow-Hook blockiert Commits, die neue Probleme bringen.',
+    '- Übergabe: HANDOFF.md im Repo hält Regeln, Entscheidungen und Debugging-Fälle. DIARY.md: eine Zeile pro Person und Tag (Vorgabe des Kurses).',
+  ]);
+  return s;
 }
 
 function problemSlide_(deck) {
@@ -183,7 +288,7 @@ function architectureSlide_(deck) {
   box_(s, 'PUSH-DIENSTE', 'der Browser', 562, 272, 114, 52, C.grey);
   arrow_(s, 619, 168, 619, 196);
   arrow_(s, 562, 222, 530, 222);
-  edgeLabel_(s, 'Deploy', 528, 204, 36);
+  edgeLabel_(s, 'Deploy', 524, 204, 44);
   arrow_(s, 530, 298, 562, 298);
   edgeLabel_(s, 'Web Push', 520, 280, 48);
 
@@ -374,6 +479,28 @@ function lessonsSlide_(deck) {
   ]);
 }
 
+function outlookSlide_(deck) {
+  const s = blank_(deck);
+  header_(s, 'AUSBLICK', 'WIE ES WEITERGEHT');
+  rows_(s, [
+    ['FOTOS', 'Fotos sind mit einem Schalter aus. Code, Speicher und Tests bleiben. Wieder an: dann höchstens 5 Fotos pro Platz.'],
+    ['STÄDTE', 'Heute fünf Städte. Der OpenStreetMap-Import und die Meldung an die Stadt lassen sich auf neue Städte erweitern.'],
+    ['BETRIEB', 'Monitoring und Alarme, nicht nur der Smoke-Test. Später ein NAS: Dieselbe Compose-Datei läuft dort (ADR-0002).'],
+    ['TECHNIK', 'Live-Updates über mehrere Backend-Prozesse, End-to-End-Tests im Browser, Infrastruktur als Code.'],
+  ]);
+  notes_(s, [
+    'STEVEN · ca. 1:00',
+    '',
+    '- Stefan betreibt die App nach dem Kurs weiter: Repo, AWS-Host und Domain gehören ihm (SCRUM-48).',
+    '- Fotos: seit SCRUM-94 aus, Schalter PHOTOS_ENABLED. S3-Bucket, Tabelle und Tests sind noch da. Danach SCRUM-83 (höchstens 5 Fotos pro Platz) und SCRUM-92 (Admin löscht freigegebene Fotos).',
+    '- Städte: Die Plätze kommen aus OpenStreetMap. Für eine neue Stadt: den Import erweitern und den Link zur Mängelmeldung der Stadt eintragen.',
+    '- Betrieb: Heute merken wir einen Ausfall nur durch den Smoke-Test beim Deploy. Der Budget-Alarm meldet nur Kosten. Nächster Schritt: ein Uptime-Check und CloudWatch-Alarme. Der Umzug auf einen NAS kostet fast nichts, weil dieselbe Compose-Datei dort läuft (ADR-0002).',
+    '- Technik: Die Live-Updates halten die offenen Verbindungen im Speicher, darum läuft das Backend als ein Prozess. Für mehrere Prozesse bräuchte es z. B. PostgreSQL LISTEN/NOTIFY oder Redis. Dazu End-to-End-Tests (z. B. Playwright) und Terraform statt Shell-Skripten.',
+    '- Offene Refactor-Tickets: SCRUM-62 (eine Passwort-Prüfung für heikle Konto-Aktionen), SCRUM-63 (ein Session-Modul im Frontend), SCRUM-64 (gemeinsame Test-Helfer).',
+  ]);
+  return s;
+}
+
 function questionsSlide_(deck) {
   const s = blank_(deck);
   text_(s, 'FRAGEN?', M - PAD, 110, 400, 110, { font: COND, weight: 900, size: 96 });
@@ -415,6 +542,33 @@ function rows_(s, rows, monoParts) {
     const [fill, color] = ROW_COLORS[i % ROW_COLORS.length];
     label_(s, lab, M, y, 118, 28, fill, color, 14);
     return text_(s, body, M + 132, y - 8, W - 2 * M - 132 + PAD, 44, { size: 13, valign: 'middle', mono: monoParts });
+  });
+}
+
+// Mehr als fünf Zeilen passen nicht in rows_: engere Zeilen, Text einzeilig, rechts optional eine graue Spalte.
+function compactRows_(s, rows, o) {
+  const h = o.step - 8;
+  return rows.map(([lab, body, right], i) => {
+    const y = 102 + i * o.step;
+    const [fill, color] = ROW_COLORS[i % ROW_COLORS.length];
+    label_(s, lab, M, y, 140, h, fill, color, o.step < 34 ? 11 : 12);
+    if (right) text_(s, right, W - M - 120 + PAD, y - 6, 120, h + 12, { font: COND, weight: 700, size: 12, color: C.grey, align: 'end', valign: 'middle' });
+    const w = right ? 340 : W - 2 * M - 154 + PAD;
+    return text_(s, body, M + 154, y - 6, w, h + 12, { size: o.size, valign: 'middle', mono: o.mono });
+  });
+}
+
+// Die Kopfzeile von header_ steht bei y = 22; Labels in den Zeilen beginnen erst bei y = 102.
+const HEAD = 40;
+
+// Index der ersten Folie mit einem Textfeld, das genau str enthält und oben über maxTop pt
+// beginnt; mit title muss die Folie auch ein Textfeld mit genau diesem Text haben. -1, wenn keine.
+function findSlide_(deck, str, maxTop, title) {
+  const is = (sh, text) => sh.getText().asString().trim() === text;
+  return deck.getSlides().findIndex((slide) => {
+    const shapes = slide.getShapes();
+    return shapes.some((sh) => is(sh, str) && sh.getTop() < (maxTop || H))
+      && (!title || shapes.some((sh) => is(sh, title)));
   });
 }
 
